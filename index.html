@@ -500,8 +500,9 @@ function taskForm(t){
     <div class="grid2"><div class="field"><label>Due date</label><input type="date" id="f_date" value="${d}"></div>
     <div class="field"><label>Time (optional)</label><input type="time" id="f_time" value="${tm}"></div></div>
     <div class="btns" style="margin-top:4px"><button class="btn" id="f_save" style="flex:1">${isNew?'Add task':'Save'}</button>
-    ${!isNew?`<button class="btn ghost" id="f_ics" title="Add to Calendar">${'Remind me'}</button><button class="btn danger" id="f_del">Delete</button>`:''}</div>
-    ${!isNew?`<div class="infobox" style="margin-top:14px;margin-bottom:0"><div class="ic">i</div><div><b>Remind me</b>Adds this task to your iPhone Calendar with alerts 1 day and 1 hour before. Home Screen web apps can't send notifications on their own.</div></div>`:''}`);
+    ${!isNew?`<button class="btn danger" id="f_del">Delete</button>`:''}</div>
+    ${!isNew?`<div class="label" style="margin-left:0">Remind me</div><div class="btns"><button class="btn ghost" id="f_share" style="flex:1">Share to Calendar</button><button class="btn ghost" id="f_gcal" style="flex:1">Google Calendar</button></div>`:''}
+    ${!isNew?`<div class="infobox" style="margin-top:12px;margin-bottom:0"><div class="ic">i</div><div><b>Two ways to get a reminder</b><ul><li><b style="display:inline">Share to Calendar</b> opens the iPhone share sheet. If Calendar isn't listed, tap <b style="display:inline">Save to Files</b>, then open Files, press and hold the file, and drag it onto the Calendar app.</li><li><b style="display:inline">Google Calendar</b> opens the event ready to save. It shows in your iPhone Calendar if your Google account is added there.</li></ul></div></div>`:''}`);
   $('#f_title').focus();
   $('#f_save').onclick=()=>{
     const title=$('#f_title').value.trim(); if(!title){toast('Add a title');return;}
@@ -511,7 +512,8 @@ function taskForm(t){
   };
   if(!isNew){
     $('#f_del').onclick=()=>{ S.tasks=S.tasks.filter(x=>x.id!==t.id); save(); closeSheet(); render(); toast('Deleted'); };
-    $('#f_ics').onclick=()=>{ if(!t.due){toast('Set a due date first');return;} downloadICS(t); };
+    $('#f_share').onclick=()=>{ if(!t.due){toast('Set a due date first');return;} shareICS(t); };
+    $('#f_gcal').onclick=()=>{ if(!t.due){toast('Set a due date first');return;} openGcal(t); };
   }
 }
 
@@ -569,7 +571,7 @@ function settingsSheet(){
 }
 
 /* ---------- calendar export (.ics) ---------- */
-function downloadICS(t){
+function buildICS(t){
   const s=sub(t.subjectId); const d=parseDue(t.due);
   const pad=n=>String(n).padStart(2,'0');
   const stamp=x=>`${x.getFullYear()}${pad(x.getMonth()+1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
@@ -581,8 +583,26 @@ function downloadICS(t){
     'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Due tomorrow','END:VALARM',
     'BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:Due in 1 hour','END:VALARM',
     'END:VEVENT','END:VCALENDAR'].join('\r\n');
-  const a=document.createElement('a'); a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(ics); a.download=`${(s?s.code:'task')}-${t.title.replace(/[^a-z0-9]+/gi,'-').slice(0,30)}.ics`;
-  document.body.appendChild(a); a.click(); a.remove();
+  return {ics,name:`${(s?s.code:'task')}-${t.title.replace(/[^a-z0-9]+/gi,'-').slice(0,30)}.ics`,start,end,s};
+}
+async function shareICS(t){
+  const {ics,name}=buildICS(t);
+  const file=new File([ics],name,{type:'text/calendar'});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:t.title}); return; }
+  }catch(e){ if(e && e.name==='AbortError') return; }
+  // fallback (normal Safari / desktop): open the file directly
+  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+}
+function openGcal(t){
+  const {start,end,s}=buildICS(t);
+  const pad=n=>String(n).padStart(2,'0');
+  const g=x=>`${x.getFullYear()}${pad(x.getMonth()+1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+  const u='https://calendar.google.com/calendar/render?action=TEMPLATE'
+    +'&text='+encodeURIComponent((s?s.code+' ':'')+t.type+': '+t.title)
+    +'&dates='+g(start)+'/'+g(end)+'&ctz=Asia/Manila'
+    +'&details='+encodeURIComponent(t.details||'');
+  window.open(u,'_blank');
 }
 
 /* ---------- events ---------- */
