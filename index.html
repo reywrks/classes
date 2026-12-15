@@ -362,6 +362,7 @@ function taskRow(t){
     <button class="check ${t.done?'on':''}" data-toggle="${t.id}" aria-label="Done">${t.done?I.check:''}</button>
     <div class="grow tap" data-edittask="${t.id}">
       <div class="t" style="font-weight:600">${esc(t.title)}</div>
+      ${t.details?`<div class="small muted" style="margin-top:2px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(t.details)}</div>`:''}
       <div class="row small muted" style="margin-top:3px;flex-wrap:wrap;gap:6px">
         ${s?`<span class="row" style="gap:5px"><span class="dot" style="background:${s.color};width:8px;height:8px"></span>${s.code}</span>`:''}
         ${t.type?`<span>${esc(t.type)}</span>`:''}
@@ -492,14 +493,10 @@ function taskForm(t){
   const isNew=!t; t=t||{id:uid(),title:'',subjectId:route.subject||S.subjects[0].id,type:'Quiz',due:'',done:false};
   const d=t.due?t.due.slice(0,10):''; const tm=t.due&&t.due.length>10?t.due.slice(11,16):'';
   openSheet(`<h2>${isNew?'New task':'Edit task'}</h2>
-    ${isNew?`<div class="infobox"><div class="ic">i</div><div><b>Adding a task</b>
-      <ul><li>Name it clearly, e.g. "Quiz 2 — subnetting" or "Midterm exam".</li>
-      <li>Pick the subject and type so it shows on the right subject page.</li>
-      <li>Due date is optional. Without a time, it counts as due end of day.</li>
-      <li>After saving, open the task and tap <b style="display:inline">Remind me</b> to put it in your iPhone Calendar with alerts.</li></ul></div></div>`:''}
-    <div class="field"><label>What</label><input id="f_title" value="${esc(t.title)}" placeholder="e.g. Quiz 2 — subnetting"></div>
+    <div class="field"><label>What</label><input id="f_title" value="${esc(t.title)}" placeholder="e.g. Review, Quiz 2, Lab report"></div>
+    <div class="field"><label>Details</label><textarea id="f_det" placeholder="What exactly? e.g. Review chapters 3–5: subnetting, VLSM, OSI layers. Bring calculator." style="min-height:96px">${esc(t.details||'')}</textarea></div>
     <div class="grid2"><div class="field"><label>Subject</label><select id="f_sub">${S.subjects.map(s=>`<option value="${s.id}" ${s.id===t.subjectId?'selected':''}>${s.code}</option>`).join('')}</select></div>
-    <div class="field"><label>Type</label><select id="f_type">${['Quiz','Exam','Assignment','Project','Recitation','Lab','Other'].map(x=>`<option ${x===t.type?'selected':''}>${x}</option>`).join('')}</select></div></div>
+    <div class="field"><label>Type</label><select id="f_type">${['Review','Quiz','Exam','Assignment','Project','Recitation','Lab','Other'].map(x=>`<option ${x===t.type?'selected':''}>${x}</option>`).join('')}</select></div></div>
     <div class="grid2"><div class="field"><label>Due date</label><input type="date" id="f_date" value="${d}"></div>
     <div class="field"><label>Time (optional)</label><input type="time" id="f_time" value="${tm}"></div></div>
     <div class="btns" style="margin-top:4px"><button class="btn" id="f_save" style="flex:1">${isNew?'Add task':'Save'}</button>
@@ -508,7 +505,7 @@ function taskForm(t){
   $('#f_title').focus();
   $('#f_save').onclick=()=>{
     const title=$('#f_title').value.trim(); if(!title){toast('Add a title');return;}
-    t.title=title; t.subjectId=$('#f_sub').value; t.type=$('#f_type').value;
+    t.title=title; t.details=$('#f_det').value.trim(); t.subjectId=$('#f_sub').value; t.type=$('#f_type').value;
     const dd=$('#f_date').value, tt=$('#f_time').value; t.due=dd?(tt?`${dd}T${tt}`:dd):'';
     if(isNew) S.tasks.push(t); save(); closeSheet(); render(); toast(isNew?'Task added':'Saved');
   };
@@ -580,6 +577,7 @@ function downloadICS(t){
   const end=new Date(start.getTime()+30*60000);
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Classes//EN','BEGIN:VEVENT',`UID:${t.id}@classes`,`DTSTAMP:${stamp(new Date())}`,`DTSTART:${stamp(start)}`,`DTEND:${stamp(end)}`,
     `SUMMARY:${(s?s.code+' ':'')+t.type+': '+t.title}`.replace(/,/g,'\\,'),
+    ...(t.details?[`DESCRIPTION:${t.details.replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;')}`]:[]),
     'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Due tomorrow','END:VALARM',
     'BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:Due in 1 hour','END:VALARM',
     'END:VEVENT','END:VCALENDAR'].join('\r\n');
