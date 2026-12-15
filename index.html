@@ -106,8 +106,14 @@ nav.tabs button.on{color:var(--accent)}
 .field textarea{min-height:110px;resize:vertical}
 .field input:focus,.field select,.field textarea:focus{border-color:rgba(122,162,255,.6)}
 select option{background:#161a24}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.field input[type=date],.field input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;height:44px;padding:0 12px;font-size:15px;line-height:44px;text-align:left;display:block}
+.field input[type=date]::-webkit-date-and-time-value,.field input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+.infobox{display:flex;gap:10px;align-items:flex-start;background:rgba(122,162,255,.1);border:1px solid rgba(122,162,255,.25);border-radius:14px;padding:11px 12px;margin-bottom:14px;font-size:13px;line-height:1.45}
+.infobox .ic{flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#0b1020;display:grid;place-items:center;font-weight:800;font-size:12px;margin-top:1px}
+.infobox b{display:block;margin-bottom:2px;font-size:13.5px}
+.infobox ul{margin:4px 0 0;padding-left:16px}.infobox li{margin:2px 0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 /* subject page */
 .page-head{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
 .back{border:0;background:none;color:var(--accent);display:flex;align-items:center;gap:2px;font-size:16px;cursor:pointer;padding:6px 0}
@@ -192,7 +198,7 @@ function seed(){
       subj('IT0103','IT Specialization 8: Networking 3','TC34',3,COLORS[3],[
         {day:6,start:'15:00',end:'16:50',mode:'f2f',room:'E414'},{day:5,start:'15:00',end:'16:50',mode:'online',room:'Online'}]),
       subj('IT0123','IT Specialisation 7: Development Network','TW34',3,COLORS[4],[
-        {day:4,start:'13:00',end:'14:50',mode:'f2f',room:'E414'},{day:5,start:'13:00',end:'14:50',mode:'online',room:'Online'}]),
+        {day:4,start:'13:00',end:'14:50',mode:'f2f',room:'F1204'},{day:5,start:'13:00',end:'14:50',mode:'online',room:'Online'}]),
       subj('IT0041','E-Commerce with Digital Marketing','TB32',3,COLORS[5],[
         {day:3,start:'17:00',end:'18:50',mode:'f2f',room:'F706'},{day:5,start:'17:00',end:'18:50',mode:'online',room:'Online'}]),
       subj('NSTP2','Civic Welfare Training Service 2','TD01',0,COLORS[6],[
@@ -206,7 +212,8 @@ function seed(){
 /* ---------- storage ---------- */
 const KEY='classplanner.v1';
 let S;
-function load(){ try{ S=JSON.parse(localStorage.getItem(KEY)); }catch(e){ S=null; } if(!S||!S.subjects) S=seed(); }
+function load(){ try{ S=JSON.parse(localStorage.getItem(KEY)); }catch(e){ S=null; } if(!S||!S.subjects) S=seed();
+  if(!S.mig1){ const t=S.subjects.find(x=>x.id==='IT0123'); if(t) t.meetings.forEach(m=>{ if(m.day===4 && m.room==='E414') m.room='F1204'; }); S.mig1=1; save(); } }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){ toast('Could not save on this device'); } }
 function uid(){ return Math.random().toString(36).slice(2,9); }
 
@@ -485,6 +492,11 @@ function taskForm(t){
   const isNew=!t; t=t||{id:uid(),title:'',subjectId:route.subject||S.subjects[0].id,type:'Quiz',due:'',done:false};
   const d=t.due?t.due.slice(0,10):''; const tm=t.due&&t.due.length>10?t.due.slice(11,16):'';
   openSheet(`<h2>${isNew?'New task':'Edit task'}</h2>
+    ${isNew?`<div class="infobox"><div class="ic">i</div><div><b>Adding a task</b>
+      <ul><li>Name it clearly, e.g. "Quiz 2 — subnetting" or "Midterm exam".</li>
+      <li>Pick the subject and type so it shows on the right subject page.</li>
+      <li>Due date is optional. Without a time, it counts as due end of day.</li>
+      <li>After saving, open the task and tap <b style="display:inline">Remind me</b> to put it in your iPhone Calendar with alerts.</li></ul></div></div>`:''}
     <div class="field"><label>What</label><input id="f_title" value="${esc(t.title)}" placeholder="e.g. Quiz 2 — subnetting"></div>
     <div class="grid2"><div class="field"><label>Subject</label><select id="f_sub">${S.subjects.map(s=>`<option value="${s.id}" ${s.id===t.subjectId?'selected':''}>${s.code}</option>`).join('')}</select></div>
     <div class="field"><label>Type</label><select id="f_type">${['Quiz','Exam','Assignment','Project','Recitation','Lab','Other'].map(x=>`<option ${x===t.type?'selected':''}>${x}</option>`).join('')}</select></div></div>
@@ -492,7 +504,7 @@ function taskForm(t){
     <div class="field"><label>Time (optional)</label><input type="time" id="f_time" value="${tm}"></div></div>
     <div class="btns" style="margin-top:4px"><button class="btn" id="f_save" style="flex:1">${isNew?'Add task':'Save'}</button>
     ${!isNew?`<button class="btn ghost" id="f_ics" title="Add to Calendar">${'Remind me'}</button><button class="btn danger" id="f_del">Delete</button>`:''}</div>
-    <div class="tiny muted" style="margin-top:10px">"Remind me" adds it to your iPhone Calendar with alerts 1 day and 1 hour before, since Home Screen web apps can't send reliable notifications on their own.</div>`);
+    ${!isNew?`<div class="infobox" style="margin-top:14px;margin-bottom:0"><div class="ic">i</div><div><b>Remind me</b>Adds this task to your iPhone Calendar with alerts 1 day and 1 hour before. Home Screen web apps can't send notifications on their own.</div></div>`:''}`);
   $('#f_title').focus();
   $('#f_save').onclick=()=>{
     const title=$('#f_title').value.trim(); if(!title){toast('Add a title');return;}
